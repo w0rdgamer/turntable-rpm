@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10191b">
+  <meta name="description" content="A self-contained browser turntable RPM meter using your phone's motion sensor.">
+  <title>Turntable RPM Meter</title>
+  <style>
+    :root{color-scheme:dark;--bg:#10191b;--panel:#192527;--line:#314144;--muted:#95aaac;--text:#f0f5f2;--accent:#a4f0bc;--warning:#ffc38a;--good:#a4f0bc}
+    *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:radial-gradient(ellipse at 50% -25%,#254040 0%,var(--bg) 60%);color:var(--text);font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100dvh}
+    button{font:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+    .app{width:min(100%,540px);margin:auto;padding:25px 21px calc(36px + env(safe-area-inset-bottom))}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:25px}
+    .logo{display:flex;align-items:center;gap:11px;font-weight:720;letter-spacing:.01em;font-size:14px}
+    .logo-symbol{width:30px;height:30px;border:2px solid var(--accent);border-radius:50%;position:relative}.logo-symbol:before{content:"";position:absolute;inset:7px;border:1.5px solid var(--accent);border-radius:50%}.logo-symbol:after{content:"";position:absolute;top:12px;left:12px;background:var(--accent);width:3px;height:3px;border-radius:50%}
+    .pill{display:flex;gap:7px;align-items:center;border:1px solid var(--line);padding:7px 10px;border-radius:100px;color:var(--muted);font-size:11px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+    .dot{width:7px;height:7px;border-radius:50%;background:#647678}.pill.active .dot{background:var(--accent);box-shadow:0 0 10px #a4f0bc70}.pill.active{color:var(--text)}
+    .eyebrow{color:var(--accent);text-transform:uppercase;letter-spacing:.18em;font-size:10px;font-weight:800}
+    h1{font-size:clamp(27px,7vw,36px);letter-spacing:-.045em;line-height:1.08;margin:9px 0 10px;font-weight:760}
+    .lede{font-size:14px;color:var(--muted);line-height:1.55;margin:0 0 23px;max-width:390px}
+    .target{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px}.target label{font-size:12px;color:var(--muted);font-weight:650}
+    .segments{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:13px;background:#0d1719}
+    .segments button{background:transparent;border:0;border-radius:9px;color:var(--muted);padding:9px 15px;font-weight:750;font-size:13px;min-width:69px}
+    .segments button[aria-pressed="true"]{color:#10191b;background:var(--accent)}
+    .instrument{background:linear-gradient(165deg,#203133,#172326 70%);border:1px solid #395052;border-radius:24px;padding:28px 17px 18px;box-shadow:0 18px 80px #0004;position:relative;overflow:hidden}
+    .instrument:before{content:"";position:absolute;width:290px;height:290px;border:1px solid #40565866;border-radius:50%;left:50%;top:34px;transform:translateX(-50%);pointer-events:none}
+    .instrument:after{content:"";position:absolute;width:220px;height:220px;border:1px dashed #41585877;border-radius:50%;left:50%;top:70px;transform:translateX(-50%);pointer-events:none}
+    .dial{height:270px;position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+    .smalltop{font-size:11px;color:var(--muted);font-weight:750;text-transform:uppercase;letter-spacing:.16em;margin-top:2px}
+    .number{font-size:clamp(75px,18vw,108px);font-variant-numeric:tabular-nums;letter-spacing:-.08em;line-height:1.05;font-weight:760;margin:17px 16px 2px 0}
+    .rpm{font-size:12px;letter-spacing:.19em;font-weight:800;color:var(--muted)}
+    .delta{margin-top:16px;min-height:29px;padding:6px 13px;border-radius:30px;background:#34454a;color:#c1d1d3;font-size:12px;font-weight:750}
+    .delta.good{background:#244739;color:#b5f2cc}.delta.bad{background:#543c2c;color:#ffd0a1}
+    .chartframe{position:relative;z-index:1;border-top:1px solid #3a4f51;padding-top:14px}
+    .charttitle{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
+    canvas{display:block;width:100%;height:78px;}
+    .stats{margin:15px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:15px;overflow:hidden}
+    .stat{background:#192527;padding:15px 11px 13px;text-align:center}
+    .stat .value{font-size:19px;letter-spacing:-.035em;font-variant-numeric:tabular-nums;font-weight:750}
+    .stat .name{color:var(--muted);font-size:10px;margin-top:4px}
+    .controls{display:flex;gap:10px;margin-top:18px}
+    .primary{background:var(--accent);color:#10201b;border:0;border-radius:14px;padding:17px 18px;font-weight:800;font-size:15px;flex:1;min-height:55px}
+    .secondary{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:14px;padding:15px 18px;font-weight:650;font-size:14px;min-height:55px}
+    .secondary:disabled{opacity:.4}
+    .status{font-size:12px;color:var(--muted);line-height:1.5;text-align:center;margin:13px 0 25px;min-height:18px}
+    .status.error{color:#ffd0a1}
+    h2{font-size:14px;letter-spacing:-.01em;margin:0 0 11px}
+    .instructions{background:#192527;border:1px solid var(--line);border-radius:16px;padding:18px 19px;margin-top:10px}
+    .instructions ol{margin:0;padding-left:20px;display:grid;gap:8px;color:#c7d4d3;font-size:13px;line-height:1.55}
+    .instructions strong{color:var(--text)}
+    .note{margin:17px 2px 0;color:var(--muted);font-size:12px;line-height:1.55}
+    .note strong{color:#d4e3de}.warning{border-left:2px solid var(--warning);padding-left:12px}
+    .tiny{font-size:11px;color:#789093;line-height:1.5;margin-top:22px;text-align:center}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+    @media (max-width:375px){.app{padding:20px 14px 25px}.instrument{padding-left:12px;padding-right:12px}.stat .value{font-size:17px}.segments button{min-width:60px;padding:9px 11px}}
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="logo"><span class="logo-symbol" aria-hidden="true"></span> RPM LAB</div>
+      <div class="pill" id="indicator"><span class="dot"></span><span id="mode">Idle</span></div>
+    </header>
+    <div class="eyebrow">Turntable diagnostics</div>
+    <h1>Check your<br>platter speed.</h1>
+    <p class="lede">Measure your turntable's rotation using the gyroscope in your phone. No app, account, or internet connection needed after the page loads.</p>
+    <div class="target">
+      <label>Target speed</label>
+      <div class="segments" role="group" aria-label="Target turntable speed">
+        <button type="button" id="target33" aria-pressed="true">33⅓</button>
+        <button type="button" id="target45" aria-pressed="false">45</button>
+      </div>
+    </div>
+    <section class="instrument" aria-label="Speed measurement">
+      <div class="dial">
+        <div class="smalltop" id="readingLabel">Measured speed</div>
+        <div class="number" id="rpmValue" aria-live="off">--.--</div>
+        <div class="rpm">RPM</div>
+        <div class="delta" id="comparison">Ready to measure</div>
+      </div>
+      <div class="chartframe">
+        <div class="charttitle"><span>Speed history</span><span>Last 15 seconds</span></div>
+        <canvas id="chart" role="img" aria-label="History of measured speed compared with target speed"></canvas>
+      </div>
+    </section>
+    <div class="stats" aria-label="Measurement details">
+      <div class="stat"><div class="value" id="deviation">—</div><div class="name">Speed error</div></div>
+      <div class="stat"><div class="value" id="pitch">—</div><div class="name">Pitch shift</div></div>
+      <div class="stat"><div class="value" id="variation">—</div><div class="name">Speed variation</div></div>
+    </div>
+    <div class="controls">
+      <button type="button" class="primary" id="startButton">Start measurement</button>
+      <button type="button" class="secondary" id="resetButton" disabled>Reset</button>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite">Tap Start to enable motion sensing.</p>
+    <div class="instructions">
+      <h2>How to measure</h2>
+      <ol>
+        <li>Remove the <strong>record and mat</strong>. Make sure the tonearm is secured and can't touch the phone.</li>
+        <li>Tap <strong>Start measurement</strong> and allow motion access. You'll get a <strong>6-second countdown</strong>.</li>
+        <li>Lay your phone <strong>flat and securely</strong> near the center of the platter, screen facing up. Start the platter turning at 33⅓ or 45 RPM.</li>
+        <li>After it reaches steady speed, read the <strong>averaged RPM</strong>. Small fluctuations are normal.</li>
+      </ol>
+    </div>
+    <p class="note warning"><strong>Protect your phone and stylus.</strong> Keep the tonearm parked, don't let the phone overhang the platter, and stop if it wobbles or slides. Never lower the needle onto the phone.</p>
+    <p class="note"><strong>iPhone/Safari:</strong> Motion sensors typically require this page to be served from an <strong>HTTPS</strong> website and opened directly in Safari, not embedded in a preview. A downloaded local HTML file may not get sensor access. The page has no external dependencies and does not send motion data anywhere.</p>
+    <p class="tiny">RPM = angular speed (degrees/second) ÷ 6 · Uses the magnitude of the gyroscope's 3-axis rotation-rate reading.</p>
+  </main>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const targetButtons = [$('target33'), $('target45')];
+  const chart = $('chart');
+  const ctx = chart.getContext('2d');
+  const startButton = $('startButton');
+  const resetButton = $('resetButton');
+  const status = $('status');
+  const indicator = $('indicator');
+  const mode = $('mode');
+  const rpmValue = $('rpmValue');
+  const comparison = $('comparison');
+  const readingLabel = $('readingLabel');
+  const deviation = $('deviation');
+  const pitch = $('pitch');
+  const variation = $('variation');
+  let target = 100/3;
+  let state = 'idle';
+  let history = [];
+  let recent = [];
+  let lastEvent = 0;
+  let nonNullMotion = false;
+  let countdownId = null;
+  let monitorId = null;
+  let wakeLock = null;
+  let startedAt = 0;
+  let measuringSince = 0;
+  const MEAN_WINDOW_MS = 5000;
+  const HISTORY_MS = 15000;
+  const delayMs = 6000;
+
+  function setStatus(text, isError = false) {
+    status.textContent = text;
+    status.classList.toggle('error', isError);
+  }
+  function setMode(text, active = false) {
+    mode.textContent = text;
+    indicator.classList.toggle('active', active);
+  }
+  function setTarget(rpm) {
+    target = rpm;
+    targetButtons[0].setAttribute('aria-pressed', String(rpm === 100/3));
+    targetButtons[1].setAttribute('aria-pressed', String(rpm === 45));
+    recent = [];
+    history = [];
+    measuringSince = 0;
+    updateDisplays();
+    draw();
+  }
+  $('target33').addEventListener('click', () => setTarget(100/3));
+  $('target45').addEventListener('click', () => setTarget(45));
+
+  function setIdleNumbers() {
+    rpmValue.textContent = '--.--';
+    readingLabel.textContent = 'Measured speed';
+    comparison.textContent = 'Ready to measure';
+    comparison.className = 'delta';
+    deviation.textContent = '—';
+    pitch.textContent = '—';
+    variation.textContent = '—';
+  }
+  function setWaitingNumbers() {
+    rpmValue.textContent = '--.--';
+    comparison.textContent = 'Waiting for rotation';
+    comparison.className = 'delta';
+    readingLabel.textContent = 'Measured speed';
+    deviation.textContent = '—';
+    pitch.textContent = '—';
+    variation.textContent = '—';
+  }
+  function mean(samples) {
+    return samples.reduce((sum, s) => sum + s.rpm, 0) / samples.length;
+  }
+  function updateDisplays() {
+    if (recent.length === 0) {
+      if (state === 'idle') setIdleNumbers();
+      else setWaitingNumbers();
+      return;
+    }
+    const avg = mean(recent);
+    const variance = recent.reduce((sum, s) => sum + Math.pow(s.rpm - avg, 2), 0) / recent.length;
+    const stddev = Math.sqrt(variance);
+    const pct = (avg / target - 1) * 100;
+    const cents = 1200 * Math.log2(avg / target);
+    rpmValue.textContent = avg.toFixed(2);
+    readingLabel.textContent = recent[recent.length-1].t - recent[0].t >= 3000 ? '5-second average' : 'Averaging speed';
+    const close = Math.abs(pct) < 0.2;
+    comparison.className = 'delta ' + (close ? 'good' : 'bad');
+    comparison.textContent = close ? '✓ On speed' : (pct >= 0 ? '↑ Running fast' : '↓ Running slow');
+    deviation.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
+    pitch.textContent = (cents >= 0 ? '+' : '') + cents.toFixed(0) + '¢';
+    variation.textContent = recent.length > 10 ? '±' + stddev.toFixed(2) : '—';
+  }
+  function onMotion(event) {
+    const r = event.rotationRate;
+    if (!r) return;
+    const components = [r.alpha, r.beta, r.gamma].filter(Number.isFinite);
+    if (!components.length) return;
+    nonNullMotion = true;
+    lastEvent = performance.now();
+    if (state !== 'measuring') return;
+    const rpm = Math.hypot(...components) / 6;
+    const now = performance.now();
+    if (!Number.isFinite(rpm)) return;
+    // Exclude stationary/starting/stopping data from the rolling steady-state average.
+    if (rpm < 5) {
+      if (measuringSince && now - recent[recent.length - 1]?.t > 1600) {
+        recent = [];
+        measuringSince = 0;
+      }
+      return;
+    }
+    if (rpm > 95) return;
+    if (!measuringSince) measuringSince = now;
+    recent.push({t: now, rpm});
+    history.push({t: now, rpm});
+    while (recent.length && now - recent[0].t > MEAN_WINDOW_MS) recent.shift();
+    while (history.length && now - history[0].t > HISTORY_MS) history.shift();
+  }
+  function resizeCanvas() {
+    const rect = chart.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    chart.width = Math.max(1, Math.round(rect.width * dpr));
+    chart.height = Math.max(1, Math.round(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+  function draw() {
+    const w = chart.getBoundingClientRect().width;
+    const h = chart.getBoundingClientRect().height;
+    ctx.clearRect(0,0,w,h);
+    const now = performance.now();
+    const arr = history.filter(p => now - p.t < HISTORY_MS);
+    // Adapt the scale to the largest meaningful departure from the target.
+    const maxDiff = arr.reduce((max, p) => Math.max(max, Math.abs(p.rpm-target)),0);
+    const range = Math.max(1.5, maxDiff * 1.3);
+    const y = r => Math.max(4, Math.min(h-4, h/2 - (r-target)/range*(h/2-9)));
+    ctx.strokeStyle = '#506463';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();ctx.moveTo(0,y(target));ctx.lineTo(w,y(target));ctx.stroke();
+    ctx.setLineDash([]);
+    if (arr.length > 1) {
+      ctx.strokeStyle = '#a4f0bc';ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';ctx.lineJoin = 'round';
+      ctx.beginPath();
+      arr.forEach((p,i) => {
+        const x = w - (now-p.t)/HISTORY_MS*w;
+        if(i===0)ctx.moveTo(x,y(p.rpm));else ctx.lineTo(x,y(p.rpm));
+      });ctx.stroke();
+    }
+  }
+  function render() {
+    if (state === 'countdown') { draw(); return; }
+    if (state === 'measuring') {
+      const now = performance.now();
+      if (lastEvent && now - lastEvent > 5000) {
+        setStatus('No recent motion data. Keep Safari open and the screen awake.', true);
+      } else if (!nonNullMotion && now - startedAt > 8000) {
+        setStatus('No gyroscope readings received. Try opening the page over HTTPS in Safari.', true);
+      } else if (recent.length > 0) {
+        const duration = (recent[recent.length - 1].t - recent[0].t)/1000;
+        setStatus(duration >= 4 ? 'Measuring · average of the last 5 seconds' : 'Measuring · let the platter settle…');
+      } else {
+        setStatus('Waiting for the platter to rotate…');
+      }
+    }
+    updateDisplays();
+    draw();
+  }
+  async function tryWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    try {wakeLock = await navigator.wakeLock.request('screen');} catch (e) {/* optional */}
+  }
+  async function start() {
+    if (state !== 'idle') return;
+    if (typeof DeviceMotionEvent === 'undefined') {
+      setStatus('This browser does not expose device motion sensors. Open in Safari on an iPhone.', true);
+      return;
+    }
+    if (!window.isSecureContext) {
+      setStatus('Motion access needs a secure page. Host this HTML at an HTTPS address, then open it in Safari.', true);
+      return;
+    }
+    // Permission must be requested directly from the user's tap on iOS Safari.
+    try {
+      if (typeof DeviceMotionEvent.requestPermission === 'function') {
+        const permission = await DeviceMotionEvent.requestPermission();
+        if (permission !== 'granted') {
+          setStatus('Motion access was denied. Allow motion access in Safari, then try again.', true);
+          return;
+        }
+      }
+    } catch (err) {
+      setStatus('Could not request motion access: ' + (err.message || String(err)), true);
+      return;
+    }
+    history = [];
+    recent = [];
+    measuringSince = 0;
+    lastEvent = 0;
+    nonNullMotion = false;
+    window.addEventListener('devicemotion', onMotion, {passive:true});
+    state = 'countdown';
+    startButton.textContent = 'Cancel';
+    resetButton.disabled = false;
+    startButton.onclick = stop;
+    let seconds = delayMs / 1000;
+    setMode('Starting');
+    readingLabel.textContent = 'Place phone on platter';
+    comparison.textContent = 'Get ready';
+    rpmValue.textContent = String(seconds);
+    setStatus('Place your phone securely on the platter. Keep the tonearm parked.');
+    tryWakeLock();
+    countdownId = setInterval(() => {
+      seconds -= 1;
+      if (seconds > 0) {
+        rpmValue.textContent = String(seconds);
+      } else {
+        clearInterval(countdownId);
+        countdownId = null;
+        state = 'measuring';
+        startedAt = performance.now();
+        setMode('Live', true);
+        startButton.textContent = 'Stop measurement';
+        readingLabel.textContent = 'Measured speed';
+        setWaitingNumbers();
+        setStatus('Waiting for platter rotation…');
+      }
+    },1000);
+    monitorId = setInterval(render,150);
+  }
+  function stop() {
+    clearInterval(countdownId);
+    clearInterval(monitorId);
+    countdownId = null;
+    monitorId = null;
+    window.removeEventListener('devicemotion', onMotion);
+    if (wakeLock) {try {wakeLock.release();}catch(e){} wakeLock = null;}
+    state = 'idle';
+    startButton.textContent = 'Start measurement';
+    startButton.onclick = start;
+    setMode('Stopped');
+    if (recent.length) {
+      setStatus('Measurement stopped. Last reading is preserved; tap Reset to clear.');
+    } else {
+      setStatus('Measurement stopped. Tap Start to try again.');
+      setIdleNumbers();
+    }
+  }
+  function reset() {
+    if (state === 'countdown' || state === 'measuring') stop();
+    recent = [];
+    history = [];
+    measuringSince = 0;
+    resetButton.disabled = true;
+    setIdleNumbers();
+    setMode('Idle');
+    setStatus('Tap Start to enable motion sensing.');
+    draw();
+  }
+  startButton.onclick = start;
+  resetButton.addEventListener('click', reset);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state !== 'idle') tryWakeLock();
+  });
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+  setIdleNumbers();
+  if (!window.isSecureContext) {
+    setStatus('For iPhone motion access, serve this HTML via HTTPS and open directly in Safari.', true);
+  }
+})();
+</script>
+</body>
+</html>
